@@ -1,0 +1,10 @@
+{
+  "name": "qqwx-qq-worker",
+  "version": "0.2.0",
+  "private": true,
+  "dependencies": {
+    "@napuketto/kernel": "0.20.0",
+    "@napuketto/loader": "0.20.0"
+  },
+  "engines": { "node": "^24.16.0" }
+}

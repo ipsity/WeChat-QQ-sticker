@@ -1,0 +1,22 @@
+[package]
+name = "qqwx-native"
+version = "0.2.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+
+[lib]
+name = "_qqwx_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+axum = "0.8"
+pyo3 = { version = "0.27", features = ["extension-module", "abi3-py311"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+tower = { version = "0.5", features = ["util"] }
+uuid = { version = "1", features = ["v4"] }
+wechat-api = { path = "vendor/agent-wechat/packages/native-client-rust/crates/wechat-api" }
+wechat-core = { path = "vendor/agent-wechat/packages/native-client-rust/crates/wechat-core" }
+
+[profile.release]
+strip = "symbols"

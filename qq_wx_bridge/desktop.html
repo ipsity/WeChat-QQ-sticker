@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>QQ &amp; WX · 表情互传</title>
+<style>
+  :root{color-scheme:light;font:14px/1.5 'Segoe UI','Microsoft YaHei UI',sans-serif;color:#162923;background:#eef3f2;--green:#185d48;--border:#d4e0dc;--muted:#50655d}
+  *{box-sizing:border-box}
+  body{margin:0}
+  [hidden]{display:none!important}
+  button,select{font:inherit}
+  button{padding:8px 13px;border:1px solid var(--border);border-radius:8px;background:#fff;color:inherit;cursor:pointer}
+  button:hover:not(:disabled){border-color:#55977e;background:#eaf4ef}
+  button:disabled{opacity:.58;cursor:default}
+  button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+  .primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+  .primary:hover:not(:disabled){background:#104c39;color:#fff}
+  h1,h2,p{margin:0}
+  h1{font-size:25px;letter-spacing:.02em}
+  h2{font-size:16px}
+  .muted{color:var(--muted)}
+  header{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:#fbfdfc;border-bottom:1px solid var(--border)}
+  .brand{font-weight:700;font-size:18px;letter-spacing:.02em}
+  .brand span{color:var(--green)}
+  #welcome{min-height:calc(100vh - 58px);display:grid;place-items:center;padding:24px}
+  .panel{width:min(100%,430px);padding:32px;border-radius:16px;background:white;border:1px solid var(--border);box-shadow:0 12px 42px #16382810}
+  .targets{display:grid;gap:10px;margin-top:22px}
+  .targets button{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:13px 15px}
+  .targets span{font-size:12px}
+  .intro{margin-top:8px;color:var(--muted)}
+  #session-controls{margin-top:12px}
+  #sign-in{margin-top:18px;display:grid;gap:12px}
+  #qr{display:block;aspect-ratio:1;width:218px;max-width:100%;margin:3px auto}
+  #workspace{height:calc(100vh - 58px);display:grid;grid-template-columns:235px minmax(0,1fr)}
+  aside{padding:16px;background:#f8fbfa;border-right:1px solid var(--border);overflow:auto}
+  aside h2{margin:0 0 9px}
+  aside section+section{margin-top:25px}
+  aside label{display:block;margin:8px 0 4px;color:var(--muted)}
+  aside select{width:100%;padding:7px 8px;border-radius:7px;border:1px solid var(--border);background:white;color:inherit}
+  .path{padding:7px 8px;background:#e9f0ed;border-radius:6px;margin-bottom:8px;overflow-wrap:anywhere;font-size:12px}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .split{justify-content:space-between}
+  #folders{display:grid;gap:5px;margin:8px 0}
+  .folder{display:flex;justify-content:space-between;gap:10px;text-align:left;min-width:0}
+  .ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .folder[aria-current=true]{background:#dbede4;border-color:#a7ceb9;color:#164e3c;font-weight:600}
+  #library{min-width:0;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+  #toolbar{padding:16px 19px 11px;gap:12px}
+  #actions{padding:0 19px 11px}
+  #grid-wrap{overflow:auto;padding:4px 19px 16px}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+  .card{display:grid;gap:4px;min-width:0;padding:7px;text-align:left}
+  .card[aria-pressed=true]{border-color:#187655;background:#dff2e7;box-shadow:inset 0 0 0 1px #187655}
+  .preview{display:grid;place-items:center;height:94px;background:#eef3f2;border-radius:5px;color:#60736a}
+  .preview img{max-width:100%;max-height:94px;object-fit:contain}
+  .name{font-size:12px;color:#41574e}
+  #empty{padding:44px 0;text-align:center;color:var(--muted)}
+  footer{display:grid;gap:6px;padding:9px 19px;background:#f8fbfa;border-top:1px solid var(--border)}
+  footer progress{width:100%;height:8px;accent-color:var(--green)}
+  footer details{max-height:110px;overflow:auto;color:#8c3023}
+  footer ul{padding-left:24px;margin:4px 0}
+  .error{color:#8c3023;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><div class="brand">QQ <span>&amp; WX</span> · 表情互传</div><div class="row"><span id="connection" class="muted"></span><button id="home" hidden>切换方向</button></div></header>
+<main id="welcome">
+  <div class="panel">
+    <h1 id="welcome-title">QQ 与微信表情互传</h1>
+    <p id="intro" class="intro">收藏表情可以整批导入，也可以先预览再选图。</p>
+    <div id="targets" class="targets">
+      <button id="wechat" class="primary" disabled>QQ → 微信 <span>导入微信「我的表情」</span></button>
+      <button id="to-qq" disabled>微信 → QQ <span>导入 QQ「收藏表情」</span></button>
+    </div>
+    <section id="sign-in" hidden>
+      <p id="login-hint"></p>
+      <img id="qr" alt="登录二维码" hidden>
+      <p id="login-status" aria-live="polite"></p>
+      <div class="row">
+        <button id="retry" class="primary" hidden>重新获取二维码</button>
+        <button id="back">返回</button>
+      </div>
+    </section>
+  </div>
+</main>
+<main id="workspace" hidden>
+  <aside>
+    <section>
+      <h2 id="source-title">QQ 收藏表情</h2>
+      <div id="qq-source">
+        <label for="qq">本机 QQNT 账号</label>
+        <select id="qq" aria-label="QQNT 账号"></select>
+      </div>
+      <label>原图目录</label>
+      <p id="output" class="path"></p>
+      <div class="row">
+        <button id="output-picker">选择文件夹</button>
+        <button id="export" class="primary">读取 QQ 收藏</button>
+      </div>
+      <div id="session-controls"><button id="login-target">登录微信</button></div>
+    </section>
+    <section>
+      <h2>表情文件夹</h2>
+      <div id="folders"></div>
+      <div class="row"><button id="add">添加文件夹</button><button id="reload">刷新</button></div>
+    </section>
+  </aside>
+  <section id="library">
+    <div id="toolbar" class="row split">
+      <h2 id="folder-title">全部表情</h2>
+      <span id="selection" class="muted" aria-live="polite"></span>
+    </div>
+    <div id="actions" class="row">
+      <button id="select-folder">全选当前目录</button>
+      <button id="clear">清空选择</button>
+      <button id="register" class="primary">导入选中</button>
+      <button id="register-all">导入全部</button>
+    </div>
+    <div id="grid-wrap" tabindex="0" aria-label="表情列表">
+      <div id="grid"></div>
+      <p id="empty" hidden>这里还没有图片。请先从 QQ 导出，或添加一个表情文件夹。</p>
+    </div>
+    <footer>
+      <div class="row split">
+        <div class="row">
+          <button id="prev" aria-label="上一页">上一页</button><span id="page" class="muted"></span><button id="next" aria-label="下一页">下一页</button>
+        </div>
+        <button id="stop" hidden>停止任务</button>
+        <p id="message" role="status"></p>
+      </div>
+      <progress id="progress" hidden></progress>
+      <details id="errors" hidden><summary>查看未完成的文件</summary><ul id="error-list"></ul></details>
+    </footer>
+  </section>
+</main>
+<script>
+  const el = id => document.getElementById(id);
+  const api = () => window.pywebview.api;
+  const pageSize = 54;
+  const selection = new Set();
+  const previewCache = new Map();
+  let data = {folders:[], items:[]};
+  let folder = '';
+  let page = 0;
+  let generation = 0;
+  let loginGeneration = 0;
+  let busy = false;
+  let accountReady = false;
+  let target = 'wechat';
+  let loginPlatform = 'wechat';
+  let afterLogin = null;
+  let navigation = 0;
+  const nameOf = platform => platform === 'qq' ? 'QQ' : '微信';
+  const loginMessages = {
+    idle:'等待登录',preparing:'正在准备 QQ 登录组件，首次使用可能需要下载…',
+    starting:'正在生成二维码…',queued:'正在生成二维码…',resuming:'正在恢复登录…',
+    awaiting_scan:'等待扫码',awaiting_approval:'请在手机上确认登录',
+    authenticating:'正在完成登录…',succeeded:'正在确认登录状态…',
+    expired:'二维码已过期',failed:'登录失败',rejected:'手机端拒绝了此次登录',
+    cancelled:'登录已取消',needs_login:'需要扫码登录',
+  };
+  const errors = {
+    native_backend_unavailable:'微信组件未安装，请按项目说明安装后重试',
+    native_store_error:'无法打开微信资料，请检查资料目录或关闭正在使用它的应用',
+    native_account_error:'无法初始化微信账号',
+    native_runtime_error:'无法启动微信组件',
+    qq_runtime_missing:'找不到 QQ 后台组件，请使用包含运行组件的版本',
+    qq_runtime_error:'QQ 后台组件启动失败',qq_disconnected:'QQ 已断开，请重新登录',
+    qq_component_unavailable:'无法准备 QQ 登录组件，请检查网络后重试',
+    qq_favorites_unavailable:'当前 QQ 组件无法读写收藏表情',
+    qq_login_required:'请先登录目标 QQ',qq_login_failed:'QQ 登录失败，请重新连接',
+    qq_add_rejected:'QQ 拒绝收藏这张图片',qq_add_unconfirmed:'收藏列表尚未确认写入，任务已暂停',
+    qq_list_failed:'读取 QQ 收藏列表失败',qq_timeout:'等待 QQ 响应超时',
+    qq_image_unsupported:'QQ 导入暂不支持该文件格式',
+    http_409:'已有操作正在运行，稍后重试',
+    login_lan_challenge_failed:'请将手机和电脑连接到同一个网络后重试',
+    login_required:'微信已断开，重新扫码后即可继续',
+    image_format_unsupported:'微信不支持该文件格式',image_source_too_large:'原图超过媒体大小限制',
+    batch_file_changed:'文件已变化，请刷新列表后重试',
+    sticker_input_unsupported:'微信暂不支持该动画格式',
+    sticker_output_size_limit:'生成的表情超过微信 1 MiB 限制',
+    sticker_adjustment_required:'表情的尺寸、帧数或时长超过微信限制',
+    job_wait_timeout:'等待确认超时，重试将查询原任务',registration_unconfirmed:'任务尚未得到微信确认',
+  };
+  function describe(code) {
+    return errors[code] || errors[code?.split(':').pop()] || code || '操作失败';
+  }
+  function message(text, error=false) {
+    el('message').textContent = text;
+    el('message').classList.toggle('error', error);
+  }
+  function showWorkspace() {
+    el('workspace').hidden = false;
+    el('home').hidden = false;
+    el('welcome').hidden = true;
+  }
+  async function openDirection(platform) {
+    target = platform;
+    ++navigation;
+    ++generation;
+    folder = '';
+    page = 0;
+    selection.clear();
+    data = {folders:[], items:[]};
+    accountReady = false;
+    const reverse = target === 'qq';
+    el('connection').textContent = reverse ? '微信 → QQ' : 'QQ → 微信';
+    el('source-title').textContent = reverse ? '微信「我的表情」' : 'QQ 收藏表情';
+    el('qq-source').hidden = reverse;
+    el('output-picker').hidden = reverse;
+    el('export').textContent = reverse ? '读取微信收藏' : '读取 QQ 收藏';
+    el('login-target').textContent = `登录${nameOf(target)}`;
+    el('empty').textContent = reverse ? '读取微信收藏，或添加本地图片文件夹。' : '读取 QQ 收藏，或添加本地图片文件夹。';
+    el('errors').hidden = true;
+    message('');
+    showWorkspace();
+    render();
+    await Promise.all([loadLibrary(), reverse ? null : loadAccounts()]).catch(error => message(error.message, true));
+  }
+  async function signIn(platform, callback) {
+    loginPlatform = platform;
+    afterLogin = callback;
+    const current = ++loginGeneration;
+    el('welcome').hidden = false;
+    el('workspace').hidden = true;
+    el('home').hidden = true;
+    el('targets').hidden = true;
+    el('intro').hidden = true;
+    el('sign-in').hidden = false;
+    el('welcome-title').textContent = `登录${nameOf(platform)}`;
+    el('login-hint').textContent = `用手机${nameOf(platform)}扫一扫，并确认登录。`;
+    el('login-hint').hidden = true;
+    el('login-status').textContent = '正在连接…';
+    el('retry').hidden = true;
+    el('qr').hidden = true;
+    el('qr').removeAttribute('src');
+    let deadline = Date.now() + 5 * 60 * 1000;
+    const preparationDeadline = Date.now() + 30 * 60 * 1000;
+    let qr;
+    let start = true;
+    while (current === loginGeneration) {
+      let status;
+      try {
+        status = await (platform === 'qq' ? api().login_qq(start, qr) : api().login(start, qr));
+      } catch (error) { status = {state:'error', code:error.message}; }
+      if (current !== loginGeneration) return;
+      const now = Date.now();
+      if (status.state === 'preparing' && now < preparationDeadline) deadline = now + 5 * 60 * 1000;
+      if (status.state !== 'succeeded' && now > deadline) status = {state:'expired'};
+      if (status.state === 'succeeded') {
+        el('qr').removeAttribute('src');
+        showWorkspace();
+        if (platform === target) {
+          const account = platform === 'qq' && /^\d+$/.test(status.account) ? ` · ${status.account}` : '';
+          el('login-target').textContent = `${nameOf(platform)}已连接${account}`;
+        }
+        if (callback) await callback();
+        return;
+      }
+      if (status.image && status.qr !== qr) {
+        el('qr').src = status.image;
+        qr = status.qr;
+      }
+      el('qr').hidden = !['awaiting_scan','awaiting_approval'].includes(status.state) || !qr;
+      el('login-hint').hidden = el('qr').hidden;
+      el('login-status').textContent = errors[status.code] || loginMessages[status.state] || describe(status.code);
+      if (['expired','failed','rejected','cancelled','needs_login','error'].includes(status.state)) {
+        el('retry').hidden = false;
+        return;
+      }
+      start = false;
+      await new Promise(resolve => setTimeout(resolve, 1300));
+    }
+  }
+  async function loadAccounts() {
+    const current = navigation;
+    const accounts = await api().accounts();
+    if (current !== navigation) return;
+    const select = el('qq');
+    select.replaceChildren();
+    for (const account of accounts) {
+      select.add(new Option(`${account.qq} · ${account.count} 个文件`,account.qq));
+    }
+    if (!accounts.length) select.add(new Option('未找到 QQNT 收藏表情',''));
+    accountReady = accounts.length > 0;
+    updateControls();
+  }
+  async function loadLibrary() {
+    const current = navigation;
+    const library = await api().library(target);
+    if (current !== navigation) return;
+    data = library;
+    previewCache.clear();
+    const available = new Set(data.items.map(item => item.id));
+    for (const id of selection) if (!available.has(id)) selection.delete(id);
+    if (!data.folders.some(item => item.path === folder)) folder = '';
+    el('output').textContent = data.output;
+    el('output').title = data.output;
+    render();
+  }
+  function visibleItems() {
+    return folder ? data.items.filter(item => item.folders.includes(folder)) : data.items;
+  }
+  function updateControls() {
+    const count = visibleItems().length;
+    el('selection').textContent = `${count} 张 · 已选 ${selection.size} 张`;
+    el('register').textContent = selection.size ? `导入选中（${selection.size}）` : '导入选中';
+    el('register').disabled = busy || !selection.size;
+    el('register-all').disabled = busy || !data.items.length;
+    el('select-folder').disabled = busy || !count;
+    el('clear').disabled = !selection.size;
+    el('export').disabled = busy || (target === 'wechat' && !accountReady);
+    for (const id of ['add','output-picker','reload','home','login-target']) el(id).disabled = busy;
+  }
+  function render() {
+    const folders = [{path:'',name:'全部表情',count:data.items.length}, ...data.folders];
+    el('folders').replaceChildren();
+    for (const item of folders) {
+      const button = document.createElement('button');
+      const name = document.createElement('span');
+      name.className = 'ellipsis';
+      name.textContent = item.name;
+      const count = document.createElement('span');
+      count.textContent = item.count;
+      button.append(name,count);
+      button.title = item.path || item.name;
+      button.className = 'folder';
+      button.setAttribute('aria-current', String(item.path === folder));
+      button.addEventListener('click', () => { folder = item.path; page = 0; render(); });
+      el('folders').append(button);
+    }
+    el('folder-title').textContent = folders.find(item => item.path === folder).name;
+    const items = visibleItems();
+    const pages = Math.max(1, Math.ceil(items.length/pageSize));
+    page = Math.min(page, pages - 1);
+    el('page').textContent = `${page+1} / ${pages}`;
+    el('prev').disabled = page === 0;
+    el('next').disabled = page+1 >= pages;
+    el('empty').hidden = items.length > 0;
+    el('grid-wrap').scrollTop = 0;
+    el('grid').replaceChildren();
+    const current = ++generation;
+    const previews = [];
+    for (const item of items.slice(page*pageSize,(page+1)*pageSize)) {
+      const button = document.createElement('button');
+      button.className = 'card';
+      button.title = item.name;
+      button.setAttribute('aria-pressed',String(selection.has(item.id)));
+      const preview = document.createElement('span');
+      preview.className = 'preview';
+      const name = document.createElement('span');
+      name.className = 'name ellipsis';
+      name.textContent = item.name;
+      button.append(preview,name);
+      button.addEventListener('click', () => {
+        if (selection.has(item.id)) selection.delete(item.id);
+        else selection.add(item.id);
+        button.setAttribute('aria-pressed',String(selection.has(item.id)));
+        updateControls();
+      });
+      el('grid').append(button);
+      previews.push({id:item.id, preview});
+    }
+    for (let index=0; index<Math.min(4,previews.length); index++) fillPreviews(previews,index,current);
+    updateControls();
+  }
+  async function fillPreviews(previews,index,current) {
+    for (; index<previews.length && current === generation; index+=4) {
+      const {id,preview} = previews[index];
+      let src = previewCache.get(id);
+      if (src === undefined) {
+        try { src = await api().thumbnail(id, target); }
+        catch { src = null; }
+        if (current !== generation) return;
+        if (previewCache.size >= 216) previewCache.delete(previewCache.keys().next().value);
+        previewCache.set(id,src);
+      }
+      if (src) {
+        const image = document.createElement('img');
+        image.alt = '';
+        image.src = src;
+        preview.append(image);
+      } else preview.textContent = '预览不可用';
+    }
+  }
+  async function pick(asOutput) {
+    try { if ((await api().choose_folder(asOutput)).ok) await loadLibrary(); }
+    catch (error) { message(error.message,true); }
+  }
+  async function run(kind, ids) {
+    if (busy) return;
+    busy = true;
+    updateControls();
+    el('errors').hidden = true;
+    el('stop').hidden = false;
+    el('stop').disabled = false;
+    el('progress').hidden = false;
+    el('progress').removeAttribute('value');
+    message(kind === 'register' ? '正在准备导入…' : '正在读取收藏原图…');
+    try {
+      let start;
+      if (kind === 'export') start = await api().export_qq(el('qq').value);
+      else if (kind === 'export_wechat') start = await api().export_wechat();
+      else start = await api().register(ids, target);
+      if (!start.ok) throw new Error(describe(start.error));
+      while (true) {
+        const task = await api().task();
+        if (!task.running) {
+          const result = task.result;
+          if (kind === 'export') {
+            await loadLibrary();
+            if (typeof result.copied !== 'number') throw new Error(describe(result.error || result.status));
+            message(`${result.cancelled ? '已停止 · ' : ''}导出 ${result.copied} 张，复用 ${result.reused} 张，跳过 ${result.skipped} 张，失败 ${result.failed.length} 张`,result.failed.length > 0);
+          } else if (kind === 'export_wechat') {
+            await loadLibrary();
+            if (typeof result.exported !== 'number') throw new Error(describe(result.error || result.status));
+            message(`${result.cancelled ? '已停止 · ' : ''}已读取 ${result.exported} / ${result.total} 张，跳过 ${result.skipped.length} 张`, result.skipped.length > 0);
+            showErrors(result.skipped.map(item => ({ ...item, error:item.reason })));
+          } else {
+            const total = result.total ?? task.total;
+            const done = result.done ?? 0;
+            const ended = {done:'完成',partial:'处理完成',paused:'已暂停',cancelled:'已停止'};
+            const prefix = result.error ? describe(result.error) : ended[result.status] || describe(result.status);
+            message(`${prefix} · 已确认 ${done} / ${total} 张`,!result.ok);
+            showErrors((result.results || []).filter(item => !item.ok));
+          }
+          break;
+        }
+        if (task.total) {
+          el('progress').max = task.total;
+          el('progress').value = task.processed;
+          message(`已确认 ${task.done} / ${task.total} 张`);
+        }
+        await new Promise(resolve => setTimeout(resolve, 450));
+      }
+    } catch (error) { message(error.message,true); }
+    finally {
+      busy = false;
+      el('progress').hidden = true;
+      el('stop').hidden = true;
+      updateControls();
+    }
+  }
+  function showErrors(items) {
+    const list = el('error-list');
+    list.replaceChildren();
+    for (const item of items) {
+      const li = document.createElement('li');
+      li.textContent = `${item.name || `第 ${item.index} 张`} · ${describe(item.error)}`;
+      list.append(li);
+    }
+    el('errors').hidden = !list.childElementCount;
+  }
+  el('wechat').addEventListener('click',() => openDirection('wechat'));
+  el('to-qq').addEventListener('click',() => openDirection('qq'));
+  el('login-target').addEventListener('click',() => signIn(target));
+  el('retry').addEventListener('click',() => signIn(loginPlatform, afterLogin));
+  el('back').addEventListener('click',() => {
+    ++loginGeneration;
+    el('qr').removeAttribute('src');
+    showWorkspace();
+  });
+  el('home').addEventListener('click',() => {
+    ++navigation;
+    ++generation;
+    el('workspace').hidden = true;
+    el('home').hidden = true;
+    el('welcome').hidden = false;
+    el('sign-in').hidden = true;
+    el('targets').hidden = false;
+    el('intro').hidden = false;
+    el('welcome-title').textContent = 'QQ 与微信表情互传';
+    el('connection').textContent = '';
+  });
+  el('add').addEventListener('click',() => pick(false));
+  el('output-picker').addEventListener('click',() => pick(true));
+  el('reload').addEventListener('click',() => loadLibrary().catch(error => message(error.message,true)));
+  el('export').addEventListener('click',() => {
+    if (target === 'wechat') run('export');
+    else signIn('wechat', () => run('export_wechat'));
+  });
+  el('register').addEventListener('click',() => {
+    const ids = [...selection];
+    signIn(target, () => run('register', ids));
+  });
+  el('register-all').addEventListener('click',() => {
+    if (window.confirm(`将库中的 ${data.items.length} 张表情导入${nameOf(target)}？`)) {
+      signIn(target, () => run('register', null));
+    }
+  });
+  el('stop').addEventListener('click',() => { el('stop').disabled = true; api().stop(); });
+  el('prev').addEventListener('click',() => { page--; render(); });
+  el('next').addEventListener('click',() => { page++; render(); });
+  el('select-folder').addEventListener('click',() => { visibleItems().forEach(item => selection.add(item.id)); render(); });
+  el('clear').addEventListener('click',() => { selection.clear(); render(); });
+  window.addEventListener('pywebviewready',() => {
+    el('wechat').disabled = false;
+    el('to-qq').disabled = false;
+  });
+</script>
+</body>
+</html>
