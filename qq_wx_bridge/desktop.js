@@ -12,8 +12,8 @@ const cardButtons = new Map();
 const sessions = { wechat: { state: 'checking' }, qq: { state: 'checking' } };
 
 const directions = {
-  wechat: { source: 'QQ 收藏表情', target: '微信', route: 'QQ → 微信', read: '读取 QQ 收藏' },
-  qq: { source: '微信「我的表情」', target: 'QQ', route: '微信 → QQ', read: '读取微信收藏' },
+  wechat: { short: 'WX', target: '微信', read: '读取 QQ 收藏' },
+  qq: { short: 'QQ', target: 'QQ', read: '读取 WX 收藏' },
 };
 const emptyLibrary = () => ({ output: '', folders: [], items: [] });
 let library = emptyLibrary();
@@ -36,7 +36,7 @@ const loginMessages = {
   idle: '等待登录', preparing: '正在准备 QQ 运行文件，首次使用可能需要下载…',
   starting: '正在生成二维码…', queued: '正在生成二维码…', resuming: '正在恢复登录…',
   reconnecting: '正在恢复已有微信授权…',
-  awaiting_scan: '等待扫码', awaiting_approval: '请在手机上确认登录',
+  awaiting_approval: '请在手机上确认登录',
   authenticating: '正在完成登录…', succeeded: '正在确认登录状态…',
   expired: '二维码已过期', failed: '登录失败', rejected: '手机端拒绝了此次登录',
   cancelled: '登录已取消', needs_login: '需要扫码登录',
@@ -80,9 +80,9 @@ const unavailableReasons = {
 };
 const terminalLoginStates = new Set(['expired', 'failed', 'rejected', 'cancelled', 'needs_login', 'error']);
 const connectionLabels = {
-  idle: '未连接', checking: '检查中', succeeded: '已连接', reconnecting: '正在恢复',
-  preparing: '准备组件中', starting: '正在连接', queued: '正在连接', resuming: '正在恢复',
-  awaiting_scan: '等待扫码', awaiting_approval: '等待确认', authenticating: '正在验证',
+  checking: '检查中', succeeded: '已连接', reconnecting: '恢复中', error: '连接异常',
+  preparing: '准备中', starting: '连接中', queued: '连接中', resuming: '恢复中',
+  awaiting_scan: '待扫码', awaiting_approval: '待确认', authenticating: '验证中',
 };
 
 function knownError(code) {
@@ -112,19 +112,16 @@ function message(text, error = false) {
 
 function renderConnection(platform) {
   const session = sessions[platform];
-  const connected = session.state === 'succeeded';
-  const label = connectionLabels[session.state] || (session.state === 'error' ? '连接异常' : '未连接');
-  const app = directions[platform].target;
-  const badge = el(`${platform}-session`);
-  setText(badge.id, `${app} · ${label}`);
-  badge.dataset.state = session.state;
-  badge.title = session.code ? describe(session.code) : '';
-  if (platform === target) {
-    const account = connected && platform === 'qq' && /^\d+$/.test(session.account) ? ` · ${session.account}` : '';
-    const button = el('login-target');
-    setText(button.id, connected ? `${app}已连接${account}` : session.state === 'reconnecting' ? '查看连接进度' : `连接${app}`);
-    button.dataset.connected = String(connected);
-  }
+  const app = directions[platform].short;
+  const label = connectionLabels[session.state] || '未连接';
+  const account = platform === 'qq' && session.state === 'succeeded' && /^\d+$/.test(session.account) ? session.account : '';
+  const button = el(`${platform}-connect`);
+  const state = el(`${platform}-session`);
+  setText(state.id, label);
+  state.dataset.state = session.state;
+  const name = `${app} ${label}${account ? ` · ${account}` : ''}`;
+  button.setAttribute('aria-label', name);
+  button.title = session.code ? `${name}\n${describe(session.code)}` : name;
 }
 
 function updateConnection(platform, status) {
@@ -155,13 +152,25 @@ async function watchConnection(platform) {
 
 function showScreen(screen, focus) {
   for (const id of ['welcome', 'workspace', 'sign-in']) el(id).hidden = id !== screen;
-  el('home').hidden = screen !== 'workspace';
-  el('connection').hidden = screen === 'welcome';
   if (focus) focus.focus({ preventScroll: true });
 }
 
-function openDirection(platform) {
+function renderOutput(path) {
+  const detail = path ? `原图目录：${path}` : '';
+  setText('output', detail);
+  el('output-picker').title = detail ? `更改原图目录\n${detail}` : '更改原图目录';
+  el('export').title = detail;
+}
+
+function invalidateNavigation() {
   ++navigation;
+  ++previewGeneration;
+  ++loginGeneration;
+  loginIntent = null;
+}
+
+function openDirection(platform, focus = el('folder-title')) {
+  invalidateNavigation();
   target = platform;
   setFilter('all');
   library = emptyLibrary();
@@ -174,33 +183,34 @@ function openDirection(platform) {
   loading = true;
 
   const direction = directions[platform];
-  setText('connection', direction.route);
-  setText('source-title', direction.source);
-  setText('target-title', `导入到${direction.target}`);
+  const source = platform === 'wechat' ? 'qq' : 'wechat';
+  setText('route-source', directions[source].short);
+  setText('route-target', direction.short);
+  el('route-source').dataset.platform = source;
+  el('route-target').dataset.platform = platform;
+  el('direction-toggle').setAttribute('aria-label', `${directions[source].short} 到 ${direction.short}，切换导入方向`);
   setText('export', direction.read);
-  setText('output', '—');
-  el('output').removeAttribute('title');
-  el('qq-source').hidden = platform === 'qq';
+  renderOutput('');
+  el('qq').hidden = platform === 'qq';
   el('output-picker').hidden = platform === 'qq';
-  el('qq').replaceChildren(new Option('正在查找本机账号…', ''));
-  renderConnection(platform);
+  el('qq').replaceChildren(new Option('正在查找账号…', ''));
   showErrors([]);
   message('');
   renderFolders();
   renderGrid();
-  showScreen('workspace', el('folder-title'));
+  showScreen('workspace', focus);
   void loadLibrary();
   if (platform === 'wechat') void loadAccounts();
 }
 
 function showQr(visible) {
-  el('qr').hidden = !visible;
-  el('qr-placeholder').hidden = visible;
+  el('qr').parentElement.hidden = !visible;
 }
 
 function returnFromLogin(focus) {
   ++loginGeneration;
   loginIntent = null;
+  showQr(false);
   el('qr').removeAttribute('src');
   showWorkspaceFocus(focus);
 }
@@ -249,13 +259,12 @@ async function signIn(platform, onSuccess, trigger) {
     if (!showedLogin) {
       showedLogin = true;
       setText('login-title', `连接${app}`);
+      el('qr').alt = `${app}登录二维码`;
       el('retry').hidden = true;
       el('qr').removeAttribute('src');
       showScreen('sign-in', el('login-title'));
     }
     const restoring = status.state === 'reconnecting';
-    setText('login-hint', restoring ? '授权恢复后会自动继续。' : `用手机${app}扫一扫，并确认登录。`);
-    el('qr').parentElement.hidden = restoring;
     if (status.image && status.qr !== knownQr) {
       el('qr').src = status.image;
       knownQr = status.qr;
@@ -263,7 +272,8 @@ async function signIn(platform, onSuccess, trigger) {
     const awaitingScan = status.state === 'awaiting_scan' || status.state === 'awaiting_approval';
     showQr(awaitingScan && Boolean(knownQr) && status.qr === knownQr);
     const terminal = terminalLoginStates.has(status.state);
-    const text = knownError(status.code) || loginMessages[status.state] || describe(status.code);
+    const label = status.state === 'awaiting_scan' ? `请使用手机${app}扫码` : loginMessages[status.state];
+    const text = knownError(status.code) || label || describe(status.code);
     setText('login-status', text);
     el('login-status').classList.toggle('error', terminal);
     if (terminal) {
@@ -282,8 +292,8 @@ async function loadAccounts() {
   try {
     const accounts = await api().accounts();
     if (current !== navigation) return;
-    const options = accounts.map(account => new Option(`${account.qq} · ${account.count} 个文件`, account.qq));
-    select.replaceChildren(...(options.length ? options : [new Option('未找到 QQNT 收藏表情', '')]));
+    const options = accounts.map(account => new Option(account.qq, account.qq));
+    select.replaceChildren(...(options.length ? options : [new Option('未找到本机 QQ 账号', '')]));
     accountReady = options.length > 0;
   } catch {
     if (current !== navigation) return;
@@ -309,8 +319,7 @@ async function loadLibrary() {
       if (!available.has(id)) selection.delete(id);
     }
     if (!library.folders.some(item => item.path === folder)) folder = '';
-    setText('output', library.output);
-    el('output').title = library.output;
+    renderOutput(library.output);
     renderFolders();
     renderGrid();
   } catch (error) {
@@ -328,7 +337,7 @@ async function loadLibrary() {
 
 function updateControls() {
   const locked = busy || loading;
-  setText('selection', `已选 ${selection.size} 张`);
+  setText('selection', selection.size ? `已选 ${selection.size} 张` : '');
   el('register').disabled = locked || !selection.size;
   el('register-all').disabled = locked || !library.items.some(item => !item.imported);
   el('select-folder').disabled = locked || !items.some(item => !item.imported);
@@ -336,7 +345,7 @@ function updateControls() {
   el('export').disabled = locked || (target === 'wechat' && !accountReady);
   el('qq').disabled = busy || !accountReady;
   for (const id of ['add', 'output-picker', 'reload']) el(id).disabled = locked;
-  for (const id of ['home', 'login-target']) el(id).disabled = busy;
+  for (const id of ['home', 'direction-toggle', 'qq-connect', 'wechat-connect']) el(id).disabled = busy;
 }
 
 function updateEmptyState() {
@@ -344,36 +353,31 @@ function updateEmptyState() {
   if (items.length) return;
   if (loading) {
     setText('empty-title', '正在读取表情库…');
-    setText('empty-hint', '');
   } else if (loadFailed) {
     setText('empty-title', '无法读取表情库');
-    setText('empty-hint', '点击文件夹区域的「刷新」重试。');
   } else if (filter !== 'all') {
     setText('empty-title', filter === 'imported' ? '暂无已导入表情' : '暂无待导入表情');
-    setText('empty-hint', filter === 'imported' && target === 'qq' && sessions.qq.state !== 'succeeded'
-      ? '连接目标 QQ 后可查看该账号的导入记录。' : '切换到「全部」可查看当前目录。');
   } else {
-    setText('empty-title', '这里还没有表情');
-    setText('empty-hint', `${directions[target].read}，或添加本地图片文件夹。`);
+    setText('empty-title', '暂无表情');
   }
 }
 
 function renderFolders() {
-  const folders = [{ path: '', name: '全部表情', count: library.items.length }, ...library.folders];
+  const folders = [{ path: '', name: '全部表情' }, ...library.folders];
   folderButtons.clear();
   const buttons = folders.map(item => {
     const button = document.createElement('button');
+    const icon = document.createElement('span');
     const name = document.createElement('span');
-    const count = document.createElement('span');
     button.className = 'folder';
     button.type = 'button';
     button.title = item.path || item.name;
     button.setAttribute('aria-current', String(item.path === folder));
+    icon.className = 'folder-icon';
+    icon.setAttribute('aria-hidden', 'true');
     name.className = 'ellipsis';
     name.textContent = item.name;
-    count.className = 'folder-count';
-    count.textContent = item.count;
-    button.append(name, count);
+    button.append(icon, name);
     folderButtons.set(item.path, button);
     button.addEventListener('click', () => {
       if (folder === item.path) return;
@@ -398,24 +402,20 @@ function updateSelection() {
 function createCard(item) {
   const button = document.createElement(item.imported ? 'div' : 'button');
   const preview = document.createElement('span');
-  const check = document.createElement('span');
-  const name = document.createElement('span');
+  const mark = document.createElement('span');
+  const label = item.imported ? `${item.name} · 已导入` : item.name;
   button.className = 'card';
-  button.title = item.name;
+  button.title = label;
+  button.setAttribute('aria-label', label);
   preview.className = 'preview';
   preview.setAttribute('aria-hidden', 'true');
-  check.className = 'card-check';
-  check.textContent = '✓';
-  name.className = 'name ellipsis';
-  name.textContent = item.name;
-  preview.append(check);
-  button.append(preview, name);
+  mark.className = 'card-mark';
+  mark.textContent = '✓';
+  mark.setAttribute('aria-hidden', 'true');
+  button.append(preview, mark);
   if (item.imported) {
     button.classList.add('imported');
-    const badge = document.createElement('span');
-    badge.className = 'imported-badge';
-    badge.textContent = '✓ 已导入';
-    button.append(badge);
+    button.setAttribute('role', 'img');
     return { id: item.id, button, preview };
   }
   button.type = 'button';
@@ -433,17 +433,16 @@ function createCard(item) {
 function renderGrid() {
   const activeFolder = library.folders.find(item => item.path === folder);
   const folderItems = activeFolder ? library.items.filter(item => item.folders.includes(folder)) : library.items;
-  const imported = folderItems.filter(item => item.imported).length;
   items = folderItems.filter(item => filter === 'all' || Boolean(item.imported) === (filter === 'imported'));
   const folderTitle = activeFolder?.name || '全部表情';
   setText('folder-title', folderTitle);
   el('folder-title').title = folderTitle;
-  setText('item-count', `${folderItems.length} 张 · ${imported} 张已导入`);
   const pages = Math.max(1, Math.ceil(items.length / pageSize));
   page = Math.min(page, pages - 1);
   setText('page', `${page + 1} / ${pages}`);
   el('prev').disabled = page === 0;
   el('next').disabled = page + 1 >= pages;
+  el('page').parentElement.hidden = pages === 1;
   updateEmptyState();
 
   cardButtons.clear();
@@ -592,17 +591,19 @@ function showErrors(items) {
 
 el('wechat').addEventListener('click', () => openDirection('wechat'));
 el('to-qq').addEventListener('click', () => openDirection('qq'));
-el('login-target').addEventListener('click', event => signIn(target, null, event.currentTarget));
+for (const platform of Object.keys(sessions)) {
+  el(`${platform}-connect`).addEventListener('click', event => signIn(platform, null, event.currentTarget));
+}
 el('retry').addEventListener('click', () => {
   if (loginIntent) signIn(loginIntent.platform, loginIntent.onSuccess, loginIntent.trigger);
 });
 el('back').addEventListener('click', () => returnFromLogin(loginIntent?.trigger));
 el('home').addEventListener('click', () => {
-  ++navigation;
-  ++previewGeneration;
-  ++loginGeneration;
-  loginIntent = null;
+  invalidateNavigation();
   showScreen('welcome', el(target === 'wechat' ? 'wechat' : 'to-qq'));
+});
+el('direction-toggle').addEventListener('click', event => {
+  openDirection(target === 'wechat' ? 'qq' : 'wechat', event.currentTarget);
 });
 el('add').addEventListener('click', () => pick(false));
 el('output-picker').addEventListener('click', () => pick(true));
@@ -654,8 +655,9 @@ el('import-filter').addEventListener('click', event => {
 });
 el('clear').addEventListener('click', () => {
   selection.clear();
+  const moveFocus = el('clear') === document.activeElement;
   updateSelection();
-  if (el('clear') === document.activeElement) el('select-folder').focus();
+  if (moveFocus) (el('select-folder').disabled ? el('grid-wrap') : el('select-folder')).focus();
 });
 window.addEventListener('pywebviewready', () => {
   el('wechat').disabled = false;

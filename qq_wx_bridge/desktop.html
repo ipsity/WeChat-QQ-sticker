@@ -8,98 +8,75 @@
   <style>/* desktop.css */</style>
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand"><span class="sticker-mark" aria-hidden="true"></span><span>表情互传</span></div>
-    <div class="header-actions">
-      <span id="connection" class="connection" hidden></span>
-      <div class="connection-group" aria-label="账号连接状态">
-        <span id="qq-session" class="session" role="status">QQ · 检查中</span>
-        <span id="wechat-session" class="session" role="status">微信 · 检查中</span>
-      </div>
-      <button id="home" class="quiet" type="button" hidden>切换方向</button>
-    </div>
-  </header>
-
   <main id="welcome" class="entry">
     <div class="welcome-content">
       <div class="welcome-hero">
-        <div>
-          <h1 tabindex="-1" id="welcome-title">QQ 与微信<br>表情互传</h1>
-          <p class="intro">预览收藏表情，选好后导入另一端。</p>
-        </div>
+        <h1 tabindex="-1" id="welcome-title">QQ 与微信<br>表情互传</h1>
         <div class="sticker-stack" aria-hidden="true">
           <span>🐧</span><span>✨</span><span>😊</span>
         </div>
       </div>
-      <div class="routes" aria-label="选择传输方向">
+      <div class="routes" aria-label="选择迁移方向">
         <button id="wechat" class="route" type="button" disabled>
-          <span class="route-symbols" aria-hidden="true"><span class="platform qq">QQ</span><span class="route-arrow">→</span><span class="platform wx">微信</span></span>
-          <span class="route-title">QQ → 微信</span>
-          <span class="route-detail">导入微信「我的表情」</span>
+          <span class="route-title">QQ <span aria-hidden="true">→</span><span class="sr-only">到</span> 微信</span>
           <span class="route-jump" aria-hidden="true">›</span>
         </button>
         <button id="to-qq" class="route" type="button" disabled>
-          <span class="route-symbols" aria-hidden="true"><span class="platform wx">微信</span><span class="route-arrow">→</span><span class="platform qq">QQ</span></span>
-          <span class="route-title">微信 → QQ</span>
-          <span class="route-detail">导入 QQ「收藏表情」</span>
+          <span class="route-title">微信 <span aria-hidden="true">→</span><span class="sr-only">到</span> QQ</span>
           <span class="route-jump" aria-hidden="true">›</span>
         </button>
       </div>
-      <p id="bridge-status" class="bridge-status" role="status">正在连接桌面组件…</p>
+      <p id="bridge-status" class="sr-only" role="status">正在连接桌面组件…</p>
     </div>
   </main>
 
   <main id="sign-in" class="entry" hidden>
     <div class="sign-in-panel">
-      <button id="back" class="quiet" type="button">← 返回表情库</button>
+      <button id="back" class="quiet" type="button"><span aria-hidden="true">‹</span> 返回</button>
       <h1 id="login-title" tabindex="-1"></h1>
-      <p id="login-hint" class="subtle"></p>
-      <div class="qr-frame">
-        <img id="qr" width="200" height="200" alt="登录二维码" hidden>
-        <span id="qr-placeholder" class="qr-placeholder" aria-hidden="true">二维码</span>
+      <div class="qr-frame" hidden>
+        <img id="qr" width="200" height="200" alt="登录二维码">
       </div>
-      <p id="login-status" class="login-status" role="status"></p>
-      <div class="retry-row">
-        <button id="retry" class="primary" type="button" hidden>重新获取二维码</button>
-      </div>
+      <p id="login-status" role="status"></p>
+      <button id="retry" class="primary" type="button" hidden>重试</button>
     </div>
   </main>
 
   <main id="workspace" hidden>
     <aside class="sidebar" aria-label="来源和文件夹">
-      <section class="sidebar-section" aria-labelledby="source-title">
-        <h2 id="source-title">QQ 收藏表情</h2>
-        <div id="qq-source" class="field">
-          <label for="qq">本机 QQNT 账号</label>
-          <select id="qq" disabled></select>
+      <div class="route-controls">
+        <button id="home" class="icon-button quiet" type="button" aria-label="返回展示页" title="返回展示页"><span aria-hidden="true">‹</span></button>
+        <button id="direction-toggle" class="direction quiet" type="button" aria-label="QQ 到 WX，切换导入方向" title="切换导入方向">
+          <span id="route-source" data-platform="qq">QQ</span>
+          <span class="direction-arrow" aria-hidden="true">→</span>
+          <span id="route-target" data-platform="wechat">WX</span>
+        </button>
+      </div>
+
+      <section class="source" aria-label="收藏来源">
+        <select id="qq" aria-label="本机 QQ 账号" disabled></select>
+        <div class="source-actions">
+          <button id="export" type="button" aria-describedby="output">读取 QQ 收藏</button>
+          <button id="output-picker" class="icon-button" type="button" aria-label="更改原图目录" aria-describedby="output" title="更改原图目录">
+            <span class="folder-icon" aria-hidden="true"></span>
+          </button>
         </div>
-        <div class="field">
-          <span id="output-label" class="field-label">原图目录</span>
-          <p class="path" aria-labelledby="output-label"><span id="output">—</span></p>
-        </div>
-        <button id="export" class="soft" type="button">读取 QQ 收藏</button>
-        <button id="output-picker" class="quiet" type="button">更改原图目录</button>
+        <span id="output" class="sr-only"></span>
       </section>
-      <section class="sidebar-section" aria-labelledby="folders-title">
-        <h2 id="folders-title">文件夹</h2>
+
+      <nav class="folder-section" aria-labelledby="folders-title">
+        <div class="folder-heading">
+          <h2 id="folders-title">文件夹</h2>
+          <button id="add" class="icon-button quiet" type="button" aria-label="添加文件夹" title="添加文件夹"><span aria-hidden="true">+</span></button>
+          <button id="reload" class="icon-button quiet" type="button" aria-label="刷新表情库" title="刷新表情库"><span aria-hidden="true">↻</span></button>
+        </div>
         <div id="folders" class="folders"></div>
-        <div class="folder-actions">
-          <button id="add" type="button">＋ 添加文件夹</button>
-          <button id="reload" class="quiet" type="button">刷新</button>
-        </div>
-      </section>
-      <section class="sidebar-section target-session" aria-labelledby="target-title">
-        <h2 id="target-title">导入到微信</h2>
-        <button id="login-target" type="button">登录微信</button>
-      </section>
+      </nav>
     </aside>
 
     <section id="library" aria-labelledby="folder-title">
-      <div class="library-toolbar">
-        <div class="library-heading">
-          <h1 id="folder-title" class="ellipsis" tabindex="-1">全部表情</h1>
-          <p id="item-count" class="subtle"></p>
-        </div>
+      <header class="library-toolbar">
+        <h1 id="folder-title" class="ellipsis" tabindex="-1">全部表情</h1>
         <div class="library-tools">
           <div id="import-filter" class="segmented" role="group" aria-label="筛选导入状态">
             <button type="button" data-filter="all" aria-pressed="true">全部</button>
@@ -107,17 +84,15 @@
             <button type="button" data-filter="imported" aria-pressed="false">已导入</button>
           </div>
           <div class="selection-actions">
-            <button id="select-folder" class="quiet" type="button">全选待导入</button>
-            <button id="clear" class="quiet" type="button">清空</button>
+            <button id="select-folder" class="quiet" type="button" aria-label="全选当前目录待导入表情" title="全选待导入">全选</button>
+            <button id="clear" class="icon-button quiet" type="button" aria-label="清空选择" title="清空选择"><span aria-hidden="true">×</span></button>
           </div>
         </div>
-      </div>
+      </header>
       <div id="grid-wrap" tabindex="0" role="region" aria-label="表情列表">
         <div id="grid"></div>
         <div id="empty" class="empty-state" hidden>
-          <span class="sticker-mark" aria-hidden="true"></span>
-          <p id="empty-title" class="empty-title">这里还没有表情</p>
-          <p id="empty-hint" class="subtle"></p>
+          <p id="empty-title" class="empty-title" role="status">暂无表情</p>
         </div>
       </div>
       <footer class="library-footer">
@@ -125,22 +100,39 @@
           <p id="message" role="status"></p>
           <button id="stop" type="button" hidden>停止任务</button>
           <progress id="progress" aria-label="任务进度" hidden></progress>
-          <details id="errors" hidden><summary>查看未完成的文件</summary><ul id="error-list"></ul></details>
+          <details id="errors" hidden><summary>失败详情</summary><ul id="error-list"></ul></details>
         </div>
         <div class="library-actions">
-          <nav class="pagination" aria-label="图片分页">
-            <button id="prev" class="page-button" type="button" aria-label="上一页">‹</button>
+          <nav class="pagination" aria-label="图片分页" hidden>
+            <button id="prev" class="icon-button quiet" type="button" aria-label="上一页">‹</button>
             <span id="page" aria-live="polite"></span>
-            <button id="next" class="page-button" type="button" aria-label="下一页">›</button>
+            <button id="next" class="icon-button quiet" type="button" aria-label="下一页">›</button>
           </nav>
           <div class="import-actions">
-            <p id="selection" class="subtle" role="status"></p>
-            <button id="register-all" type="button">导入剩余</button>
+            <p id="selection" role="status"></p>
+            <button id="register-all" class="quiet" type="button">导入剩余</button>
             <button id="register" class="primary" type="button">导入选中</button>
           </div>
         </div>
       </footer>
     </section>
+
+    <div class="account-status" role="group" aria-label="账号连接">
+      <button id="qq-connect" class="session quiet" type="button" disabled>
+        <span class="session-label" role="status">
+          <span class="session-name">QQ</span>
+          <span id="qq-session" class="session-state" data-state="checking">检查中</span>
+        </span>
+        <span class="session-chevron" aria-hidden="true">›</span>
+      </button>
+      <button id="wechat-connect" class="session quiet" type="button" disabled>
+        <span class="session-label" role="status">
+          <span class="session-name">WX</span>
+          <span id="wechat-session" class="session-state" data-state="checking">检查中</span>
+        </span>
+        <span class="session-chevron" aria-hidden="true">›</span>
+      </button>
+    </div>
   </main>
   <script>/* desktop.js */</script>
 </body>

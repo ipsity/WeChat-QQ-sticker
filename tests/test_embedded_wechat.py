@@ -104,6 +104,12 @@ class NativeStickerTests(unittest.TestCase):
             self.assertEqual(repeated["id"], job["id"])
             with self.assertRaisesRegex(StickerApiError, "http_404"):
                 client._request("GET", "/login-attempts/missing-attempt")
+            status, body = client._backend.request(
+                "GET", "/v1/accounts/embedded-test/login-attempts/missing-attempt",
+                b"", None, None, 4096,
+            )
+            self.assertEqual(status, 404)
+            self.assertIn("code", json.loads(body)["error"])
             result = Pipeline(directory / "tasks").register_api(
                 client,
                 entries=[

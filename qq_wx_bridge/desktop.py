@@ -527,7 +527,7 @@ def launch(args):
                 width=1100,
                 height=740,
                 min_size=(800, 540),
-                background_color="#edf2f1",
+                background_color="#fafafb",
             )
             api._window.events.closed += api.stop
             webview.start(gui="edgechromium")
