@@ -101,7 +101,10 @@ impl Backend {
                         .map_err(|_| error("native_request_failed"))?;
                     let status = response.status().as_u16();
                     if !(200..300).contains(&status) {
-                        return Ok((status, Default::default()));
+                        let body = to_bytes(response.into_body(), 4096)
+                            .await
+                            .unwrap_or_default();
+                        return Ok((status, body));
                     }
                     let body = to_bytes(response.into_body(), limit)
                         .await

@@ -20,6 +20,7 @@ _IMAGE_TYPES = {
 }
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
 _MAX_STICKER_BYTES = 1024 * 1024
+_ACCEPTED = ("accepted", "reconciled_noop")
 _PREPARATION_REJECTIONS = {
     "sticker_input_unsupported",
     "sticker_adjustment_required",
@@ -65,6 +66,25 @@ def _validate_wait(wait):
 
 
 class _StickerOperations:
+    def _journal_key(self, digest):
+        return hashlib.sha256(f"{self.journal_namespace}:{digest}".encode()).hexdigest()
+
+    def imported(self, journal_dir, digest):
+        path = journal_dir / f"{self._journal_key(digest)}.json"
+        try:
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            return isinstance(saved, dict) and self._confirmed(saved)
+        except (OSError, ValueError):
+            return False
+
+    @staticmethod
+    def _confirmed(saved):
+        # Older journals only released the upload after both confirmation checks.
+        return isinstance(saved.get("job_id"), str) and (
+            saved.get("server_acceptance") in _ACCEPTED
+            or saved.get("upload_released") is True
+        )
+
     def _upload(self, data, extension):
         """上传单张原图，返回上传编号。"""
         boundary = uuid.uuid4().hex
@@ -132,7 +152,7 @@ class _StickerOperations:
         if hashlib.sha256(data).hexdigest() != sha256:
             raise StickerApiError("batch_file_changed")
 
-        key = hashlib.sha256(f"{self.journal_namespace}:{sha256}".encode()).hexdigest()
+        key = self._journal_key(sha256)
         path = journal_dir / f"{key}.json"
         try:
             saved = json.loads(path.read_text(encoding="utf-8"))
@@ -150,6 +170,8 @@ class _StickerOperations:
 
         if should_stop():
             raise StickerApiError("cancelled")
+        if self._confirmed(saved):
+            return {"job_id": saved["job_id"], "status": "already_exists"}
         if "source_id" not in saved:
             if (
                 extension == ".gif"
@@ -201,8 +223,9 @@ class _StickerOperations:
         if not isinstance(result, dict) or result.get("profileWriteback") != "complete":
             raise StickerApiError("registration_unconfirmed")
         acceptance = result.get("serverAcceptance")
-        if acceptance not in ("accepted", "reconciled_noop"):
+        if acceptance not in _ACCEPTED:
             raise StickerApiError("registration_unconfirmed")
+        checkpoint(server_acceptance=acceptance)
         record = {"job_id": job_id, "server_acceptance": acceptance}
         if not saved.get("upload_released"):
             try:
@@ -257,6 +280,16 @@ class EmbeddedStickerApi(_StickerOperations):
             )
         except RuntimeError as exc:
             raise StickerApiError(str(exc)) from None
+        if status == 503:
+            # Keep stable server codes while leaving request IDs and raw bodies out of the UI.
+            stage = route.lstrip("/").split("/", 1)[0].partition("?")[0] or "account"
+            try:
+                reason = json.loads(data)["error"]["code"]
+            except (ValueError, KeyError, TypeError):
+                reason = None
+            if isinstance(reason, str) and re.fullmatch(r"[a-z0-9_]{1,100}", reason):
+                raise StickerApiError(f"http_503:{stage}:{reason}")
+            raise StickerApiError(f"http_503:{stage}")
         if not 200 <= status < 300:
             raise StickerApiError(f"http_{status}")
         if max_bytes is not None:

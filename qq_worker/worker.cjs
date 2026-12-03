@@ -84,7 +84,11 @@ function stopHost(running) {
   });
 }
 
-async function login({ start, knownQr }) {
+async function login({ start, knownQr, statusOnly }) {
+  if (statusOnly) {
+    const { state, code, account } = loginStatus;
+    return { state, code, account };
+  }
   if (start && child && loginStatus.state === 'error') await stopHost(child);
   if (start && !child && !launch) {
     launch = startHost().catch(() => {

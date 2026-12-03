@@ -128,6 +128,12 @@ class QQBridge:
             return {"state": "idle"}
         return self.request("login", {"start": bool(start), "knownQr": known_qr})
 
+    def connection(self):
+        if self._process is None:
+            return {"state": "idle"}
+        status = self.request("login", {"statusOnly": True})
+        return {key: status[key] for key in ("state", "code", "account") if key in status}
+
 
 def _collection(client):
     items = client.request("list").get("items")
@@ -167,10 +173,16 @@ def _stage(path, directory):
             image.verify()
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise StickerApiError("qq_image_unsupported") from None
-    return staged.rename(staged.with_suffix(suffix)), hashlib.md5(data).hexdigest()
+    return (
+        staged.rename(staged.with_suffix(suffix)),
+        hashlib.md5(data).hexdigest(),
+        hashlib.sha256(data).hexdigest(),
+    )
 
 
-def import_images(client, paths, *, should_stop, on_progress, delays=(0, 0.8, 1.6)):
+def import_images(
+    client, paths, *, should_stop, on_progress, history=None, delays=(0, 0.8, 1.6)
+):
     """Submit original bytes in sequence and pause when a write cannot be confirmed."""
     if should_stop():
         return {
@@ -201,10 +213,12 @@ def import_images(client, paths, *, should_stop, on_progress, delays=(0, 0.8, 1.
                 break
             item = {"index": index, "name": path.name, "ok": False}
             staged = None
+            receipt = None
             submitted = False
             try:
-                staged, digest = _stage(path, directory)
-                if digest in digests:
+                staged, digest, content_hash = _stage(path, directory)
+                receipt = history / content_hash if history is not None else None
+                if digest in digests or (receipt is not None and receipt.is_file()):
                     item.update(ok=True, status="already_exists")
                 elif should_stop():
                     status = "cancelled"
@@ -244,6 +258,14 @@ def import_images(client, paths, *, should_stop, on_progress, delays=(0, 0.8, 1.
             finally:
                 if staged is not None:
                     staged.unlink(missing_ok=True)
+            if item["ok"] and receipt is not None:
+                try:
+                    if not receipt.is_file():
+                        receipt.parent.mkdir(parents=True, exist_ok=True)
+                        receipt.touch(exist_ok=True)
+                except OSError:
+                    item.update(ok=False, error="import_history_error")
+                    status = "paused"
             done += item["ok"]
             results.append(item)
             on_progress(index, done, item)

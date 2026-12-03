@@ -15,7 +15,12 @@ from PIL import Image, ImageOps
 from . import media, qq_source, wechat_source
 from .qq_bridge import QQBridge, import_images
 from .pipeline import Pipeline
-from .sticker_api import StickerApiError, make_client, registration_lock
+from .sticker_api import (
+    MAX_SOURCE_BYTES,
+    StickerApiError,
+    make_client,
+    registration_lock,
+)
 from .windows_setup import ensure_webview2
 
 _ACTIVE_LOGIN = {
@@ -25,6 +30,7 @@ _ACTIVE_LOGIN = {
     "awaiting_scan",
     "awaiting_approval",
     "authenticating",
+    "reconnecting",
 }
 
 
@@ -107,12 +113,20 @@ class Desktop:
         )
         temporary.replace(self._login_path)
 
-    def _login_state(self, client, attempt):
-        """返回登录进度和有效二维码代次。"""
-        if client._request("GET", "").get("authenticated") is True:
+    @staticmethod
+    def _wechat_connection(client):
+        account = client._request("GET", "")
+        if account.get("authenticated") is True:
             return {"state": "succeeded"}
-        if not attempt:
-            return {"state": "idle"}
+        if account.get("connection") == "reconnecting":
+            return {"state": "reconnecting"}
+        return {"state": "idle"}
+
+    def _login_state(self, client, attempt):
+        """返回实时连接状态，或活动登录操作的进度。"""
+        session = self._wechat_connection(client)
+        if session["state"] != "idle" or not attempt:
+            return session
         try:
             operation = client._request("GET", f"/login-attempts/{attempt}")
         except StickerApiError as error:
@@ -123,7 +137,10 @@ class Desktop:
         generation = result.get("qrGeneration")
         state = {"state": operation.get("state"), "code": result.get("code")}
         if state["state"] == "succeeded":
-            state["state"] = "needs_login"
+            session = self._wechat_connection(client)
+            if session["state"] == "idle":
+                return {"state": "needs_login"}
+            return session
         if result.get("qrAvailable") and type(generation) is int:
             state["qr"] = generation
         return state
@@ -220,10 +237,67 @@ class Desktop:
             )
             return {"state": "error", "code": code}
 
+    def connection(self, platform):
+        """读取会话状态，后台轮询不启动扫码也不返回二维码。"""
+        if platform not in self._files:
+            raise ValueError("invalid_target")
+        try:
+            if platform == "qq":
+                return self._qq_bridge.connection()
+            return self._wechat_connection(self._get_client())
+        except StickerApiError as error:
+            return {"state": "error", "code": str(error)}
+        except OSError:
+            code = "qq_runtime_error" if platform == "qq" else "work_dir_error"
+            return {"state": "error", "code": code}
+
     def _wechat_export_path(self):
         client = self._get_client()
         namespace = sha256(client.journal_namespace.encode()).hexdigest()[:16]
         return self._wx_output / namespace
+
+    def _qq_history(self):
+        session = self._qq_bridge.connection()
+        account = session.get("account")
+        if (
+            session.get("state") != "succeeded"
+            or not isinstance(account, str)
+            or not account.isascii()
+            or not account.isdecimal()
+        ):
+            raise StickerApiError("qq_login_required")
+        return self._pipeline.work_dir / "qq-imports" / account
+
+    def _imported_paths(self, target, files):
+        try:
+            if target == "qq":
+                history = self._qq_history()
+
+                def confirmed(digest):
+                    return (history / digest).is_file()
+            else:
+                history = self._pipeline.work_dir / "sticker-api"
+                if not history.is_dir():
+                    return set()
+                client = self._get_client()
+
+                def confirmed(digest):
+                    return client.imported(history, digest)
+        except (OSError, StickerApiError):
+            return set()
+
+        imported = set()
+        if history.is_dir():
+            for key, item in files.items():
+                path = item["path"]
+                try:
+                    if path.stat().st_size <= MAX_SOURCE_BYTES and confirmed(
+                        qq_source.sha256_file(path)
+                    ):
+                        imported.add(key)
+                except OSError:
+                    continue
+        return imported
 
     def export_wechat(self):
         def run():
@@ -281,11 +355,17 @@ class Desktop:
                     )
             with self._lock:
                 self._files[target] = files
+            imported = self._imported_paths(target, files)
             return {
                 "output": output,
                 "folders": sections,
                 "items": [
-                    {"id": key, "name": item["path"].name, "folders": item["folders"]}
+                    {
+                        "id": key,
+                        "name": item["path"].name,
+                        "folders": item["folders"],
+                        "imported": key in imported,
+                    }
                     for key, item in files.items()
                 ],
             }
@@ -384,6 +464,7 @@ class Desktop:
                     paths,
                     should_stop=self._stop.is_set,
                     on_progress=self._progress,
+                    history=self._qq_history(),
                 ),
             )
 
@@ -446,7 +527,7 @@ def launch(args):
                 width=1100,
                 height=740,
                 min_size=(800, 540),
-                background_color="#f7f7fa",
+                background_color="#fafafb",
             )
             api._window.events.closed += api.stop
             webview.start(gui="edgechromium")
