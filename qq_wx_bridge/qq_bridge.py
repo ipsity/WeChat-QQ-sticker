@@ -46,6 +46,7 @@ class QQBridge:
         env = os.environ.copy()
         env.pop("AUTH_TOKEN", None)
         env.pop("NODE_OPTIONS", None)
+        env.pop("NODE_PATH", None)
         env["QQWX_QQ_STATE_DIR"] = str(self.state)
         self._process = subprocess.Popen(
             [str(node), str(worker)],

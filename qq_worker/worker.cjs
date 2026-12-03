@@ -1,9 +1,6 @@
 'use strict';
 
-const { spawn } = require('node:child_process');
-const { createHash } = require('node:crypto');
-const { copyFile, mkdir, readFile } = require('node:fs/promises');
-const { createRequire } = require('node:module');
+const { mkdir } = require('node:fs/promises');
 const { isAbsolute, join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createInterface } = require('node:readline');
@@ -15,44 +12,6 @@ let loginStatus = { state: 'idle' };
 const pending = new Map();
 const failure = code => Object.assign(new Error(code), { code });
 
-async function getRuntime(dataRoot) {
-  try {
-    require.resolve('@napuketto/loader');
-    require.resolve('@napuketto/kernel');
-    return { load: require, host: join(__dirname, 'host.cjs') };
-  } catch (error) {
-    if (error.code !== 'MODULE_NOT_FOUND') throw error;
-  }
-  const lock = await readFile(join(__dirname, 'package-lock.json'));
-  const version = createHash('sha256').update(lock).digest('hex').slice(0, 16);
-  const directory = join(dataRoot, 'runtime', version);
-  const load = createRequire(join(directory, 'package.json'));
-  const host = join(directory, 'host.cjs');
-  await mkdir(directory, { recursive: true });
-  try {
-    load.resolve('@napuketto/loader');
-    load.resolve('@napuketto/kernel');
-    await readFile(host);
-    return { load, host };
-  } catch (error) {
-    if (!['MODULE_NOT_FOUND', 'ENOENT'].includes(error.code)) throw error;
-  }
-  for (const file of ['package.json', 'package-lock.json']) {
-    await copyFile(join(__dirname, file), join(directory, file));
-  }
-  const npm = join(__dirname, 'node_modules', 'npm', 'bin', 'npm-cli.js');
-  await new Promise((resolve, reject) => {
-    const processHandle = spawn(process.execPath, [npm, 'ci', '--prefix', directory,
-      '--registry=https://registry.npmjs.org', '--omit=dev', '--ignore-scripts',
-      '--no-audit', '--no-fund', '--fetch-retries=1', '--fetch-timeout=60000'],
-      { windowsHide: true, stdio: 'ignore' });
-    processHandle.once('error', reject);
-    processHandle.once('exit', code => code === 0 ? resolve() : reject(failure('qq_component_unavailable')));
-  });
-  await copyFile(join(__dirname, 'host.cjs'), host);
-  return { load, host };
-}
-
 async function startHost() {
   const root = process.env.QQWX_QQ_STATE_DIR;
   if (!root || !isAbsolute(root)) throw failure('qq_invalid_state_dir');
@@ -60,8 +19,7 @@ async function startHost() {
   loginStatus = { state: 'preparing' };
   await mkdir(dataRoot, { recursive: true });
   process.env.NAPUKETTO_SANDBOX_ROOT = dataRoot;
-  const runtime = await getRuntime(dataRoot);
-  const { resolveQqFiles, ensureQqFiles, launchSelfHost } = await import(pathToFileURL(runtime.load.resolve('@napuketto/loader')).href);
+  const { resolveQqFiles, ensureQqFiles, launchSelfHost } = await import(pathToFileURL(require.resolve('@napuketto/loader')).href);
   let qq;
   try {
     const local = await resolveQqFiles({ dataRoot, autoDownload: false });
@@ -74,11 +32,11 @@ async function startHost() {
   loginStatus = { state: 'starting' };
   const host = await launchSelfHost({
     qq,
-    kernelEntry: runtime.load.resolve('@napuketto/kernel'),
+    kernelEntry: require.resolve('@napuketto/kernel'),
     cfgDir: join(dataRoot, 'account'),
     cwd: dataRoot,
     selfHost: true,
-    selfHostEntry: runtime.host,
+    selfHostEntry: join(__dirname, 'host.cjs'),
     winNodePath: process.execPath,
     diagnostics: false,
     nativeMediaPatch: false,

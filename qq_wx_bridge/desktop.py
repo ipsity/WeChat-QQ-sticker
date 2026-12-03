@@ -16,6 +16,7 @@ from . import media, qq_source, wechat_source
 from .qq_bridge import QQBridge, import_images
 from .pipeline import Pipeline
 from .sticker_api import StickerApiError, make_client, registration_lock
+from .windows_setup import ensure_webview2
 
 _ACTIVE_LOGIN = {
     "starting",
@@ -421,12 +422,14 @@ def launch(args):
     if os.name != "nt":
         print("桌面版需要 Windows 与 Microsoft Edge WebView2 Runtime")
         return 1
-    import webview
-
     api = Desktop(args)
     api._pipeline.work_dir.mkdir(parents=True, exist_ok=True)
     try:
         with registration_lock(api._pipeline.work_dir / "desktop.lock"):
+            if not ensure_webview2():
+                return 1
+            import webview
+
             source = (
                 Path(__file__).with_name("desktop.html").read_text(encoding="utf-8")
             )

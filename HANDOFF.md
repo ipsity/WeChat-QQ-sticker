@@ -1,6 +1,6 @@
 # QQ & WX 项目交接
 
-项目位于 `D:\project-of-python\QQ&WX`，当前版本为 `0.2.0`。这是 Windows 上的 QQ 与微信表情互传应用。安装、运行与来源见 [README.md](README.md)。
+项目位于 `D:\project-of-python\QQ&WX`，当前版本为 `0.2.1`。这是 Windows 上的 QQ 与微信表情互传应用。安装、运行与来源见 [README.md](README.md)。
 
 ## 实现
 
@@ -21,5 +21,6 @@
 ## 验收
 
 - 当前内嵌微信组件曾在 Windows 成功扫码并注册单张 PNG。微信账号收藏导出及反向迁移仍需用测试账号在真实网络上确认。
+- 构建后用带 Internet 下载标记的 ZIP 解压并启动，确认可以打开主窗口；旧版的外置 `Python.Runtime.dll` 带该标记时会导致启动失败。
 - 发布验收需要在干净 Windows x64 环境覆盖官方 QQ 运行文件下载、QQ 扫码确认、透明 PNG 和动图 GIF 的收藏回读及手机同步。也需要确认微信导出与 QQ 到微信流程。
 - 公开发布前准备 GPL 和第三方依赖声明与对应源码，核对 Napuketto 发布包的 Windows 原生兼容组件条款。
