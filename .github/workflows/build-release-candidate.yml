@@ -1,0 +1,60 @@
+name: Build Windows release candidate
+
+on:
+  push:
+    branches: [codex/build-release-v0.2.2]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: 023727ba51f64fa19e9303cfc659a8155d2177d9
+          persist-credentials: false
+      - name: Set up Python and build inputs
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          py -3.12 -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install 'pyinstaller==6.22.3' 'maturin>=1.9,<2' playwright .
+          .\.venv\Scripts\python.exe native/fetch_source.py
+          curl.exe --fail --location --retry 3 --output node.zip https://nodejs.org/dist/v24.16.0/node-v24.16.0-win-x64.zip
+      - name: Build and install matching native wheel
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install 1.93.1 --profile minimal
+          rustup override set 1.93.1
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          if (!(Test-Path -LiteralPath 'C:\Strawberry\perl\bin\perl.exe')) {
+            choco install strawberryperl --yes --no-progress
+          }
+          $env:Path = "C:\Strawberry\perl\bin;$env:Path"
+          perl -V:osname
+          $py = (Resolve-Path .\.venv\Scripts\python.exe).Path
+          & $py -m maturin build --release --locked --manifest-path native/Cargo.toml --interpreter $py --out dist/wheels
+          $wheel = Get-ChildItem dist/wheels -Filter 'qqwx_native-0.2.1-*.whl' | Select-Object -First 1
+          & $py -m pip install --no-deps $wheel.FullName
+          & $py -c "from importlib.metadata import version; from _qqwx_native import Backend; assert version('qqwx-native') == '0.2.1'"
+      - name: Test and package
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+          .\.venv\Scripts\python.exe scripts/build-release.py node.zip
+          $source = 'dist/agent-wechat-v3.8.0-source.tar.gz'
+          curl.exe --fail --location --retry 3 --output $source https://codeload.github.com/thisnick/agent-wechat/tar.gz/d407cde70538183df5bae6b0c23381e4570235c3
+          if ((Get-FileHash $source -Algorithm SHA256).Hash -ne '219c582189cfacaf8524a2c5e7e02dc363c02af851a139fed1b423f8294b07ae') { throw 'agent-wechat source archive checksum mismatch' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-v0.2.2
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
