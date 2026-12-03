@@ -31,7 +31,8 @@ jobs:
           rustup toolchain install 1.93.1 --profile minimal
           rustup override set 1.93.1
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -SkipAutomaticLocation -Arch amd64 -HostArch amd64
+          Get-Command cl.exe, nmake.exe | Format-Table Name, Source
           if (!(Test-Path -LiteralPath 'C:\Strawberry\perl\bin\perl.exe')) {
             choco install strawberryperl --yes --no-progress
           }
