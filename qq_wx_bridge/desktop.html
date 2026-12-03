@@ -12,26 +12,37 @@
     <div class="brand"><span class="sticker-mark" aria-hidden="true"></span><span>表情互传</span></div>
     <div class="header-actions">
       <span id="connection" class="connection" hidden></span>
+      <div class="connection-group" aria-label="账号连接状态">
+        <span id="qq-session" class="session" role="status">QQ · 检查中</span>
+        <span id="wechat-session" class="session" role="status">微信 · 检查中</span>
+      </div>
       <button id="home" class="quiet" type="button" hidden>切换方向</button>
     </div>
   </header>
 
   <main id="welcome" class="entry">
     <div class="welcome-content">
-      <h1 tabindex="-1" id="welcome-title">QQ 与微信<br>表情互传<span class="title-period">。</span></h1>
-      <p class="intro">先预览再选图，或一次导入全部表情。</p>
+      <div class="welcome-hero">
+        <div>
+          <h1 tabindex="-1" id="welcome-title">QQ 与微信<br>表情互传</h1>
+          <p class="intro">预览收藏表情，选好后导入另一端。</p>
+        </div>
+        <div class="sticker-stack" aria-hidden="true">
+          <span>🐧</span><span>✨</span><span>😊</span>
+        </div>
+      </div>
       <div class="routes" aria-label="选择传输方向">
         <button id="wechat" class="route" type="button" disabled>
           <span class="route-symbols" aria-hidden="true"><span class="platform qq">QQ</span><span class="route-arrow">→</span><span class="platform wx">微信</span></span>
           <span class="route-title">QQ → 微信</span>
           <span class="route-detail">导入微信「我的表情」</span>
-          <span class="route-jump" aria-hidden="true">↗</span>
+          <span class="route-jump" aria-hidden="true">›</span>
         </button>
         <button id="to-qq" class="route" type="button" disabled>
           <span class="route-symbols" aria-hidden="true"><span class="platform wx">微信</span><span class="route-arrow">→</span><span class="platform qq">QQ</span></span>
           <span class="route-title">微信 → QQ</span>
           <span class="route-detail">导入 QQ「收藏表情」</span>
-          <span class="route-jump" aria-hidden="true">↗</span>
+          <span class="route-jump" aria-hidden="true">›</span>
         </button>
       </div>
       <p id="bridge-status" class="bridge-status" role="status">正在连接桌面组件…</p>
@@ -74,7 +85,7 @@
         <div id="folders" class="folders"></div>
         <div class="folder-actions">
           <button id="add" type="button">＋ 添加文件夹</button>
-          <button id="reload" type="button">刷新</button>
+          <button id="reload" class="quiet" type="button">刷新</button>
         </div>
       </section>
       <section class="sidebar-section target-session" aria-labelledby="target-title">
@@ -89,9 +100,16 @@
           <h1 id="folder-title" class="ellipsis" tabindex="-1">全部表情</h1>
           <p id="item-count" class="subtle"></p>
         </div>
-        <div class="selection-actions">
-          <button id="select-folder" class="quiet" type="button">全选当前目录</button>
-          <button id="clear" class="quiet" type="button">清空选择</button>
+        <div class="library-tools">
+          <div id="import-filter" class="segmented" role="group" aria-label="筛选导入状态">
+            <button type="button" data-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-filter="pending" aria-pressed="false">待导入</button>
+            <button type="button" data-filter="imported" aria-pressed="false">已导入</button>
+          </div>
+          <div class="selection-actions">
+            <button id="select-folder" class="quiet" type="button">全选待导入</button>
+            <button id="clear" class="quiet" type="button">清空</button>
+          </div>
         </div>
       </div>
       <div id="grid-wrap" tabindex="0" role="region" aria-label="表情列表">
@@ -117,7 +135,7 @@
           </nav>
           <div class="import-actions">
             <p id="selection" class="subtle" role="status"></p>
-            <button id="register-all" type="button">导入全部</button>
+            <button id="register-all" type="button">导入剩余</button>
             <button id="register" class="primary" type="button">导入选中</button>
           </div>
         </div>

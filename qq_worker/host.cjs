@@ -53,13 +53,26 @@ async function connect() {
   await session.activate(login, appid);
   await session.waitReady();
   if (closed) return;
-  messageServices = session.createMessageServices();
+  try {
+    messageServices = session.createRuntime(login);
+  } catch {
+    messageServices = session.createMessageServices();
+  }
   // MsgApi 0.20.0 wraps the version-matched NT message service.
   service = messageServices.msgApi.service;
   if (typeof service?.fetchFavEmojiList !== 'function' || typeof service?.addFavEmoji !== 'function') {
     throw failure('qq_favorites_unavailable');
   }
-  status('succeeded', { account: String(login.uin) });
+  const disconnected = () => {
+    service = undefined;
+    status('error', { code: 'qq_disconnected' });
+  };
+  if (messageServices.loginBridge) {
+    messageServices.loginChannel.on('Login/onLoginDisConnected', disconnected);
+    messageServices.loginChannel.on('Login/onLogoutSucceed', disconnected);
+    messageServices.loginBridge.register();
+  }
+  if (service) status('succeeded', { account: String(login.uin) });
 }
 
 async function listFavorites() {

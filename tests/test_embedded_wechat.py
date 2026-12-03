@@ -1,11 +1,14 @@
 import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 from PIL import Image
 
 from qq_wx_bridge.cli import build_parser
+from qq_wx_bridge.desktop import Desktop
 from qq_wx_bridge.pipeline import Pipeline
 from qq_wx_bridge.sticker_api import EmbeddedStickerApi, StickerApiError
 
@@ -21,6 +24,53 @@ class ClientSelectionTests(unittest.TestCase):
         self.assertNotIn("port", vars(args))
         self.assertNotIn("token_file", vars(args))
         self.assertEqual(args.account, "qq-wx-test")
+
+    def test_503_keeps_stage_and_public_error_code(self):
+        client = EmbeddedStickerApi.__new__(EmbeddedStickerApi)
+        client._prefix = "/v1/accounts/test"
+        client._backend = Mock()
+        for payload, expected in (
+            ({"error": {"code": "media_queue_full"}}, "http_503:jobs:media_queue_full"),
+            ({"error": {"code": "private path or data"}}, "http_503:jobs"),
+            ([], "http_503:jobs"),
+        ):
+            with self.subTest(payload=payload):
+                client._backend.request.return_value = 503, json.dumps(payload).encode()
+                with self.assertRaises(StickerApiError) as error:
+                    client._request("GET", "/jobs/private_job_id")
+                self.assertEqual(str(error.exception), expected)
+
+    def test_saved_wechat_session_restores_without_starting_qr(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            args = build_parser().parse_args(["desktop", "--work-dir", temporary])
+            desktop = Desktop(args)
+            client = Mock()
+            desktop._client = client
+            desktop._login_path = Path(temporary) / "login.json"
+
+            client._request.return_value = {
+                "authenticated": False,
+                "connection": "reconnecting",
+            }
+            self.assertEqual(desktop.connection("wechat"), {"state": "reconnecting"})
+            self.assertEqual(desktop.login(start=True), {"state": "reconnecting"})
+            client._request.assert_called_with("GET", "")
+            self.assertFalse(desktop._login_path.exists())
+
+            client._request.return_value = {"authenticated": True, "connection": "online"}
+            self.assertEqual(desktop.connection("wechat"), {"state": "succeeded"})
+            self.assertEqual(desktop.login(start=True), {"state": "succeeded"})
+            self.assertFalse(desktop._login_path.exists())
+
+    def test_wechat_rechecks_live_session_after_login_finishes(self):
+        client = Mock()
+        client._request.side_effect = [
+            {"authenticated": False},
+            {"state": "succeeded"},
+            {"authenticated": True},
+        ]
+        args = build_parser().parse_args(["desktop"])
+        self.assertEqual(Desktop(args)._login_state(client, "attempt"), {"state": "succeeded"})
 
 
 @unittest.skipIf(_qqwx_native is None, "install the native wheel first")
