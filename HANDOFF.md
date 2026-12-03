@@ -1,6 +1,6 @@
 # QQ & WX 项目交接
 
-项目位于 `D:\project-of-python\QQ&WX`，当前版本为 `0.2.1`。这是 Windows 上的 QQ 与微信表情互传应用。安装、运行与来源见 [README.md](README.md)。
+当前版本为 `0.2.2`。这是 Windows 上的 QQ 与微信表情互传应用。安装、运行与来源见 [README.md](README.md)。
 
 ## 实现
 
