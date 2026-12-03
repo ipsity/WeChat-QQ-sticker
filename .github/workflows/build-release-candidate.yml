@@ -43,18 +43,17 @@ jobs:
           $wheel = Get-ChildItem dist/wheels -Filter 'qqwx_native-0.2.1-*.whl' | Select-Object -First 1
           & $py -m pip install --no-deps $wheel.FullName
           & $py -c "from importlib.metadata import version; from _qqwx_native import Backend; assert version('qqwx-native') == '0.2.1'"
-      - name: Test and package
+      - name: Test and collect build inputs
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-          .\.venv\Scripts\python.exe scripts/build-release.py node.zip
           $source = 'dist/agent-wechat-v3.8.0-source.tar.gz'
           curl.exe --fail --location --retry 3 --output $source https://codeload.github.com/thisnick/agent-wechat/tar.gz/d407cde70538183df5bae6b0c23381e4570235c3
           if ((Get-FileHash $source -Algorithm SHA256).Hash -ne '219c582189cfacaf8524a2c5e7e02dc363c02af851a139fed1b423f8294b07ae') { throw 'agent-wechat source archive checksum mismatch' }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: windows-v0.2.2
+          name: windows-v0.2.2-native
           path: dist/
           if-no-files-found: error
           retention-days: 5
