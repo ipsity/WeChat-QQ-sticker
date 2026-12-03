@@ -417,6 +417,15 @@ class Desktop:
         self._stop.set()
 
 
+def _desktop_html():
+    template = Path(__file__).with_name("desktop.html").read_text(encoding="utf-8")
+    # Inline the bundled assets so the WebView can use the same CSP and HTML entry point.
+    for name in ("desktop.css", "desktop.js"):
+        asset = Path(__file__).with_name(name).read_text(encoding="utf-8")
+        template = template.replace(f"/* {name} */", asset, 1)
+    return template
+
+
 def launch(args):
     """使用 WebView2 打开应用，不监听额外 HTTP 端口。"""
     if os.name != "nt":
@@ -430,17 +439,14 @@ def launch(args):
                 return 1
             import webview
 
-            source = (
-                Path(__file__).with_name("desktop.html").read_text(encoding="utf-8")
-            )
             api._window = webview.create_window(
                 "QQ & WX · 表情互传",
-                html=source,
+                html=_desktop_html(),
                 js_api=api,
                 width=1100,
                 height=740,
                 min_size=(800, 540),
-                background_color="#eef3f2",
+                background_color="#f7f7fa",
             )
             api._window.events.closed += api.stop
             webview.start(gui="edgechromium")

@@ -83,6 +83,11 @@ def build_release(node_zip, installer, staging, version):
         for name, recursive in PYTHON_METADATA.items()
         for arg in ("--recursive-copy-metadata" if recursive else "--copy-metadata", name)
     ]
+    desktop_assets = [
+        arg
+        for name in ("desktop.html", "desktop.css", "desktop.js")
+        for arg in ("--add-data", f"{ROOT / 'qq_wx_bridge' / name};qq_wx_bridge")
+    ]
     subprocess.run(
         [
             sys.executable,
@@ -101,8 +106,7 @@ def build_release(node_zip, installer, staging, version):
             str(staging),
             "--paths",
             str(ROOT),
-            "--add-data",
-            f"{ROOT / 'qq_wx_bridge' / 'desktop.html'};qq_wx_bridge",
+            *desktop_assets,
             "--add-data",
             f"{installer};.",
             "--add-binary",

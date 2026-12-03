@@ -19,4 +19,4 @@ qq-wx-bridge-desktop = "qq_wx_bridge.cli:main"
 include = ["qq_wx_bridge*"]
 
 [tool.setuptools.package-data]
-qq_wx_bridge = ["desktop.html"]
+qq_wx_bridge = ["desktop.html", "desktop.css", "desktop.js"]
